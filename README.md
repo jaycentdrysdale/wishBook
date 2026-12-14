@@ -1,36 +1,74 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Wishbook
 
-## Getting Started
+One shared wish list for any group. An owner signs in with an emailed code (no passwords), sets the dates the list is open, defines up to 5 gift categories with price ranges, and invites members. Each member gets a personal 5-character access code and adds up to 3 gifts per category from their phone or computer.
 
-First, run the development server:
+Built with Next.js 16 (App Router, server actions), React 19, Tailwind CSS 4 and SQLite via libSQL.
 
-```bash
+## Run it locally (Windows)
+
+Needs Node.js 20 or newer (`node -v`).
+
+```powershell
+cd C:\DEVELOPMENT\ClaudeCode\wishBook
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. No `.env` file is needed locally: the database file `wishbook.db` is created automatically in the project folder, and emails are captured instead of sent.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Where the emails go locally
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Sign-in codes and invites are not really emailed when `RESEND_API_KEY` is empty. Instead they are:
 
-## Learn More
+- printed in the terminal running `npm run dev`, and
+- saved to the **dev mailbox** at http://localhost:3000/dev/mail (click an email to see it as the recipient would).
 
-To learn more about Next.js, take a look at the following resources:
+### Test the pages
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+**Fastest:** open http://localhost:3000/dev/mail and click **Load demo data**. That creates `owner@example.com` with the "Maple Street Gift Exchange" list, 4 categories, 4 members and some gifts. Then use the buttons on that page to open the owner dashboard or any member's page without typing codes.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+**The real flows:**
 
-## Deploy on Vercel
+1. **Owner sign-up:** go to http://localhost:3000, click *Create a wish list*, enter a list name and any email. Get the 6-digit code from the dev mailbox (or the terminal) and enter it.
+2. **Wish list settings** (`/dashboard`): name, owner email, open/close dates, and up to 5 categories (name, min/max price, active toggle, drag to reorder). Click *Save changes*.
+3. **Members** (`/dashboard/members`): *Add member* with name, email, phone and an auto-generated code. Leave *Email the invite now* ticked. The row menu (•••) can resend the invite, copy the invite link, regenerate the code, edit or remove.
+4. **Member view:** open the invite in the dev mailbox and click *Open the wish list* (or use *Copy invite link*). The link fills in the code. You can also go to http://localhost:3000/join and type the code.
+5. **Selections** (`/dashboard/selections`): every member's gifts grouped by category, viewable any time (open or closed). Click *Print* for a clean printout (or save as PDF from the print dialog).
+6. **Adding gifts:** add up to 3 gifts per active category with optional notes, link and price. Edit or remove them until the list closes.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+**On your iPhone:** while `npm run dev` is running, phones on the same Wi-Fi can open the "Network" address it prints (e.g. `http://192.168.1.x:3000`). Windows may ask to allow Node.js through the firewall. Invite links in emails use whatever address you opened the app with, so open the owner pages via the network address too if you want links that work on the phone. In a desktop browser, the device toolbar (F12, then Ctrl+Shift+M) also shows the iPhone layout.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+**Owner sign-in codes:** 6 digits, valid for 10 minutes, 5 tries, resend after 30 seconds. Only a hash of the code is stored.
+
+**Open period:** members can add or change gifts only between the open and close dates (inclusive). Before or after, they see a read-only page. Dates use the server's time zone unless `APP_TIME_ZONE` is set.
+
+## Project layout
+
+```
+src/app/page.tsx                 Owner sign-in / create list (emailed code)
+src/app/dashboard/               Owner pages: wish list settings, members
+src/app/join/                    Member access-code page (/join and /join/<listId>?code=XXXXX)
+src/app/my-list/                 Member gift page (mobile first)
+src/app/dev/mail/                Local dev mailbox + demo data (disabled in production)
+src/app/actions/                 Server actions (auth, owner, member, dev)
+src/lib/db.ts                    Database client and schema (tables are created automatically)
+src/lib/mail.ts                  Email sending (Resend) or dev capture, email templates
+src/lib/session.ts               Signed, httpOnly session cookies for owners and members
+```
+
+## Deploying to Vercel later
+
+1. Push this folder to a GitHub repository and import it in Vercel.
+2. Create a hosted database. The local SQLite file does not persist on Vercel, so use a libSQL host such as [Turso](https://turso.tech) (free tier is plenty).
+3. Set environment variables in Vercel (see `.env.example`):
+   - `SESSION_SECRET`: a long random string (required)
+   - `DATABASE_URL` and `DATABASE_AUTH_TOKEN`: from Turso
+   - `RESEND_API_KEY` and `EMAIL_FROM`: from [Resend](https://resend.com), with your sending domain verified
+   - `APP_TIME_ZONE`: e.g. `America/New_York`, so lists open and close on your local dates
+4. Deploy. Tables are created on first request.
+
+## Scripts
+
+- `npm run dev`: start the local dev server
+- `npm run build` then `npm start`: production build, run locally
+- `npm run lint`: lint
