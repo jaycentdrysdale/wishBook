@@ -17,12 +17,12 @@ export default async function DevMailPage() {
   if (!devToolsEnabled()) notFound();
 
   const [mails, owners, members] = await Promise.all([
-    all<Mail>("SELECT * FROM outbox ORDER BY created_at DESC LIMIT 50"),
+    all<Mail>("SELECT * FROM wb_outbox ORDER BY created_at DESC LIMIT 50"),
     all<{ id: string; email: string; list_name: string | null }>(
-      "SELECT o.id, o.email, w.name AS list_name FROM owners o LEFT JOIN wishlists w ON w.owner_id = o.id ORDER BY o.created_at",
+      "SELECT o.id, o.email, w.name AS list_name FROM wb_owners o LEFT JOIN wb_wishlists w ON w.owner_id = o.id ORDER BY o.created_at",
     ),
     all<{ id: string; name: string; access_code: string; wishlist_id: string; list_name: string }>(
-      "SELECT m.id, m.name, m.access_code, m.wishlist_id, w.name AS list_name FROM members m JOIN wishlists w ON w.id = m.wishlist_id ORDER BY w.name, m.created_at",
+      "SELECT m.id, m.name, m.access_code, m.wishlist_id, w.name AS list_name FROM wb_members m JOIN wb_wishlists w ON w.id = m.wishlist_id ORDER BY w.name, m.created_at",
     ),
   ]);
 

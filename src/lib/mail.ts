@@ -46,7 +46,7 @@ export async function sendMail(mail: Mail): Promise<void> {
   }
 
   await run(
-    "INSERT INTO outbox (id, to_email, subject, text_body, html_body, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+    "INSERT INTO wb_outbox (id, to_email, subject, text_body, html_body, created_at) VALUES (?, ?, ?, ?, ?, ?)",
     [newId(), mail.to, mail.subject, mail.text, mail.html, new Date().toISOString()],
   );
   console.log(

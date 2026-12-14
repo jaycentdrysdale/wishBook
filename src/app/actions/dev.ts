@@ -21,34 +21,34 @@ export async function loadDemoData() {
   const today = todayISO();
 
   // Remove any previous demo account and everything in it.
-  const old = await one<{ id: string }>("SELECT id FROM owners WHERE email = ?", [DEMO_EMAIL]);
+  const old = await one<{ id: string }>("SELECT id FROM wb_owners WHERE email = ?", [DEMO_EMAIL]);
   const demoCodes = ["K7Q2M", "R4T8X", "B9N3P", "H2W6C"];
   const stmts: { sql: string; args: (string | number | null)[] }[] = [];
   if (old) {
-    const list = await one<{ id: string }>("SELECT id FROM wishlists WHERE owner_id = ?", [old.id]);
+    const list = await one<{ id: string }>("SELECT id FROM wb_wishlists WHERE owner_id = ?", [old.id]);
     if (list) {
       stmts.push(
-        { sql: "DELETE FROM gifts WHERE member_id IN (SELECT id FROM members WHERE wishlist_id = ?)", args: [list.id] },
-        { sql: "DELETE FROM members WHERE wishlist_id = ?", args: [list.id] },
-        { sql: "DELETE FROM categories WHERE wishlist_id = ?", args: [list.id] },
-        { sql: "DELETE FROM wishlists WHERE id = ?", args: [list.id] },
+        { sql: "DELETE FROM wb_gifts WHERE member_id IN (SELECT id FROM wb_members WHERE wishlist_id = ?)", args: [list.id] },
+        { sql: "DELETE FROM wb_members WHERE wishlist_id = ?", args: [list.id] },
+        { sql: "DELETE FROM wb_categories WHERE wishlist_id = ?", args: [list.id] },
+        { sql: "DELETE FROM wb_wishlists WHERE id = ?", args: [list.id] },
       );
     }
-    stmts.push({ sql: "DELETE FROM owners WHERE id = ?", args: [old.id] });
+    stmts.push({ sql: "DELETE FROM wb_owners WHERE id = ?", args: [old.id] });
   }
   for (const code of demoCodes) {
     stmts.push(
-      { sql: "DELETE FROM gifts WHERE member_id IN (SELECT id FROM members WHERE access_code = ?)", args: [code] },
-      { sql: "DELETE FROM members WHERE access_code = ?", args: [code] },
+      { sql: "DELETE FROM wb_gifts WHERE member_id IN (SELECT id FROM wb_members WHERE access_code = ?)", args: [code] },
+      { sql: "DELETE FROM wb_members WHERE access_code = ?", args: [code] },
     );
   }
 
   const ownerId = newId();
   const listId = newId();
   stmts.push(
-    { sql: "INSERT INTO owners (id, email, created_at) VALUES (?, ?, ?)", args: [ownerId, DEMO_EMAIL, now] },
+    { sql: "INSERT INTO wb_owners (id, email, created_at) VALUES (?, ?, ?)", args: [ownerId, DEMO_EMAIL, now] },
     {
-      sql: "INSERT INTO wishlists (id, owner_id, name, opens_on, closes_on, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+      sql: "INSERT INTO wb_wishlists (id, owner_id, name, opens_on, closes_on, created_at) VALUES (?, ?, ?, ?, ?, ?)",
       args: [listId, ownerId, "Maple Street Gift Exchange", addDaysISO(today, -11), addDaysISO(today, 8), now],
     },
   );
@@ -61,7 +61,7 @@ export async function loadDemoData() {
   ];
   cats.forEach((c, i) =>
     stmts.push({
-      sql: "INSERT INTO categories (id, wishlist_id, name, min_price, max_price, active, position) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      sql: "INSERT INTO wb_categories (id, wishlist_id, name, min_price, max_price, active, position) VALUES (?, ?, ?, ?, ?, ?, ?)",
       args: [c.id, listId, c.name, c.min, c.max, c.active, i],
     }),
   );
@@ -74,7 +74,7 @@ export async function loadDemoData() {
   ];
   members.forEach((m, i) =>
     stmts.push({
-      sql: "INSERT INTO members (id, wishlist_id, name, email, phone, access_code, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      sql: "INSERT INTO wb_members (id, wishlist_id, name, email, phone, access_code, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
       args: [m.id, listId, m.name, m.email, m.phone, m.code, m.status, new Date(Date.now() + i).toISOString()],
     }),
   );
@@ -89,7 +89,7 @@ export async function loadDemoData() {
   ];
   gifts.forEach((g, i) =>
     stmts.push({
-      sql: "INSERT INTO gifts (id, member_id, category_id, name, notes, url, price, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      sql: "INSERT INTO wb_gifts (id, member_id, category_id, name, notes, url, price, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
       args: [newId(), members[g.m].id, cats[g.c].id, g.name, g.notes, g.url, g.price, new Date(Date.now() + i).toISOString()],
     }),
   );
@@ -100,7 +100,7 @@ export async function loadDemoData() {
 
 export async function devSignInOwner(email: string) {
   guard();
-  const owner = await one<{ id: string }>("SELECT id FROM owners WHERE email = ?", [email]);
+  const owner = await one<{ id: string }>("SELECT id FROM wb_owners WHERE email = ?", [email]);
   if (!owner) throw new Error("No such owner.");
   await startOwnerSession(owner.id);
   redirect("/dashboard");
@@ -109,17 +109,17 @@ export async function devSignInOwner(email: string) {
 export async function devSignInMember(memberId: string) {
   guard();
   const m = await one<{ id: string; access_code: string; status: string }>(
-    "SELECT id, access_code, status FROM members WHERE id = ?",
+    "SELECT id, access_code, status FROM wb_members WHERE id = ?",
     [memberId],
   );
   if (!m) throw new Error("No such member.");
-  if (m.status !== "joined") await run("UPDATE members SET status = 'joined' WHERE id = ?", [m.id]);
+  if (m.status !== "joined") await run("UPDATE wb_members SET status = 'joined' WHERE id = ?", [m.id]);
   await startMemberSession(m.id, m.access_code);
   redirect("/my-list");
 }
 
 export async function clearOutbox() {
   guard();
-  await run("DELETE FROM outbox");
+  await run("DELETE FROM wb_outbox");
   refresh();
 }

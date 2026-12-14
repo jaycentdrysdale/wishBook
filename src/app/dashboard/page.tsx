@@ -25,7 +25,7 @@ export default async function WishlistPage() {
   if (!list) {
     const today = todayISO();
     await run(
-      "INSERT INTO wishlists (id, owner_id, name, opens_on, closes_on, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+      "INSERT INTO wb_wishlists (id, owner_id, name, opens_on, closes_on, created_at) VALUES (?, ?, ?, ?, ?, ?)",
       [newId(), session.ownerId, "Our wish list", today, addDaysISO(today, 30), new Date().toISOString()],
     );
     list = (await getWishlistByOwner(session.ownerId))!;

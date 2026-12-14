@@ -12,6 +12,7 @@
     "@libsql/client": "^0.18.0",
     "jose": "^6.3.1",
     "lucide-react": "^1.91.0",
+    "mssql": "^12.8.4",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -19,6 +20,7 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
+    "@types/mssql": "^12.3.2",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

@@ -31,7 +31,7 @@ export async function enterAccessCode(input: {
     return { ok: false, error: "That code doesn't match an invite. Check your email and try again." };
   }
   if (member.status !== "joined") {
-    await run("UPDATE members SET status = 'joined' WHERE id = ?", [member.id]);
+    await run("UPDATE wb_members SET status = 'joined' WHERE id = ?", [member.id]);
   }
   await startMemberSession(member.id, member.accessCode);
   redirect("/my-list");
@@ -75,13 +75,13 @@ export async function addGift(input: GiftInput & { categoryId: string }): Promis
   if (closed) return { ok: false, error: closed };
 
   const category = await one<{ id: string }>(
-    "SELECT id FROM categories WHERE id = ? AND wishlist_id = ? AND active = 1",
+    "SELECT id FROM wb_categories WHERE id = ? AND wishlist_id = ? AND active = 1",
     [input.categoryId, list.id],
   );
   if (!category) return { ok: false, error: "That category isn't available anymore." };
 
   const count = await one<{ n: number }>(
-    "SELECT COUNT(*) AS n FROM gifts WHERE member_id = ? AND category_id = ?",
+    "SELECT COUNT(*) AS n FROM wb_gifts WHERE member_id = ? AND category_id = ?",
     [member.id, category.id],
   );
   if (Number(count?.n ?? 0) >= MAX_GIFTS_PER_CATEGORY) {
@@ -91,7 +91,7 @@ export async function addGift(input: GiftInput & { categoryId: string }): Promis
   const v = validateGift(input);
   if ("error" in v) return { ok: false, error: v.error };
   await run(
-    "INSERT INTO gifts (id, member_id, category_id, name, notes, url, price, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO wb_gifts (id, member_id, category_id, name, notes, url, price, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     [newId(), member.id, category.id, v.value.name, v.value.notes, v.value.url, v.value.price, new Date().toISOString()],
   );
   refresh();
@@ -105,7 +105,7 @@ export async function updateGift(input: GiftInput & { id: string }): Promise<Gif
   const v = validateGift(input);
   if ("error" in v) return { ok: false, error: v.error };
   const changed = await run(
-    "UPDATE gifts SET name = ?, notes = ?, url = ?, price = ? WHERE id = ? AND member_id = ?",
+    "UPDATE wb_gifts SET name = ?, notes = ?, url = ?, price = ? WHERE id = ? AND member_id = ?",
     [v.value.name, v.value.notes, v.value.url, v.value.price, input.id, member.id],
   );
   if (!changed) return { ok: false, error: "That gift couldn't be found." };
@@ -117,7 +117,7 @@ export async function deleteGift(id: string): Promise<GiftResult> {
   const { member, list } = await requireOpenList();
   const closed = checkWindow(list);
   if (closed) return { ok: false, error: closed };
-  await run("DELETE FROM gifts WHERE id = ? AND member_id = ?", [id, member.id]);
+  await run("DELETE FROM wb_gifts WHERE id = ? AND member_id = ?", [id, member.id]);
   refresh();
   return { ok: true };
 }

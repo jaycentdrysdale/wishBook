@@ -62,7 +62,7 @@ export async function getOwnerSession(): Promise<OwnerSession | null> {
   const payload = await verify((await cookies()).get(OWNER_COOKIE)?.value);
   if (!payload || payload.kind !== "owner" || typeof payload.ownerId !== "string") return null;
   const owner = await one<{ id: string; email: string }>(
-    "SELECT id, email FROM owners WHERE id = ?",
+    "SELECT id, email FROM wb_owners WHERE id = ?",
     [payload.ownerId],
   );
   return owner ? { ownerId: owner.id, email: owner.email } : null;
@@ -86,7 +86,7 @@ export async function getMemberSession(): Promise<MemberSession | null> {
   const payload = await verify((await cookies()).get(MEMBER_COOKIE)?.value);
   if (!payload || payload.kind !== "member" || typeof payload.memberId !== "string") return null;
   const member = await one<{ id: string; access_code: string }>(
-    "SELECT id, access_code FROM members WHERE id = ?",
+    "SELECT id, access_code FROM wb_members WHERE id = ?",
     [payload.memberId],
   );
   if (!member || member.access_code !== payload.code) return null;

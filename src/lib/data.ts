@@ -109,18 +109,18 @@ const toGift = (r: GiftRow): Gift => ({
 });
 
 export async function getWishlistByOwner(ownerId: string): Promise<Wishlist | null> {
-  const r = await one<WishlistRow>("SELECT * FROM wishlists WHERE owner_id = ?", [ownerId]);
+  const r = await one<WishlistRow>("SELECT * FROM wb_wishlists WHERE owner_id = ?", [ownerId]);
   return r ? toWishlist(r) : null;
 }
 
 export async function getWishlist(id: string): Promise<Wishlist | null> {
-  const r = await one<WishlistRow>("SELECT * FROM wishlists WHERE id = ?", [id]);
+  const r = await one<WishlistRow>("SELECT * FROM wb_wishlists WHERE id = ?", [id]);
   return r ? toWishlist(r) : null;
 }
 
 export async function getCategories(wishlistId: string, activeOnly = false): Promise<Category[]> {
   const rows = await all<CategoryRow>(
-    `SELECT * FROM categories WHERE wishlist_id = ? ${activeOnly ? "AND active = 1" : ""} ORDER BY position, rowid`,
+    `SELECT * FROM wb_categories WHERE wishlist_id = ? ${activeOnly ? "AND active = 1" : ""} ORDER BY position, id`,
     [wishlistId],
   );
   return rows.map(toCategory);
@@ -128,25 +128,25 @@ export async function getCategories(wishlistId: string, activeOnly = false): Pro
 
 export async function getMembers(wishlistId: string): Promise<Member[]> {
   const rows = await all<MemberRow>(
-    "SELECT * FROM members WHERE wishlist_id = ? ORDER BY created_at, rowid",
+    "SELECT * FROM wb_members WHERE wishlist_id = ? ORDER BY created_at, id",
     [wishlistId],
   );
   return rows.map(toMember);
 }
 
 export async function getMember(id: string): Promise<Member | null> {
-  const r = await one<MemberRow>("SELECT * FROM members WHERE id = ?", [id]);
+  const r = await one<MemberRow>("SELECT * FROM wb_members WHERE id = ?", [id]);
   return r ? toMember(r) : null;
 }
 
 export async function getMemberByCode(code: string): Promise<Member | null> {
-  const r = await one<MemberRow>("SELECT * FROM members WHERE access_code = ?", [code]);
+  const r = await one<MemberRow>("SELECT * FROM wb_members WHERE access_code = ?", [code]);
   return r ? toMember(r) : null;
 }
 
 export async function getGiftsForMember(memberId: string): Promise<Gift[]> {
   const rows = await all<GiftRow>(
-    "SELECT * FROM gifts WHERE member_id = ? ORDER BY created_at, rowid",
+    "SELECT * FROM wb_gifts WHERE member_id = ? ORDER BY created_at, id",
     [memberId],
   );
   return rows.map(toGift);
@@ -154,8 +154,8 @@ export async function getGiftsForMember(memberId: string): Promise<Gift[]> {
 
 export async function getGiftsForWishlist(wishlistId: string): Promise<Gift[]> {
   const rows = await all<GiftRow>(
-    `SELECT g.* FROM gifts g JOIN members m ON m.id = g.member_id
-     WHERE m.wishlist_id = ? ORDER BY g.created_at, g.rowid`,
+    `SELECT g.* FROM wb_gifts g JOIN wb_members m ON m.id = g.member_id
+     WHERE m.wishlist_id = ? ORDER BY g.created_at, g.id`,
     [wishlistId],
   );
   return rows.map(toGift);
@@ -163,7 +163,7 @@ export async function getGiftsForWishlist(wishlistId: string): Promise<Gift[]> {
 
 export async function giftCountsByCategory(wishlistId: string): Promise<Record<string, number>> {
   const rows = await all<{ category_id: string; n: number }>(
-    `SELECT g.category_id, COUNT(*) AS n FROM gifts g JOIN members m ON m.id = g.member_id
+    `SELECT g.category_id, COUNT(*) AS n FROM wb_gifts g JOIN wb_members m ON m.id = g.member_id
      WHERE m.wishlist_id = ? GROUP BY g.category_id`,
     [wishlistId],
   );

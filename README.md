@@ -2,7 +2,7 @@
 
 One shared wish list for any group. An owner signs in with an emailed code (no passwords), sets the dates the list is open, defines up to 5 gift categories with price ranges, and invites members. Each member gets a personal 5-character access code and adds up to 3 gifts per category from their phone or computer.
 
-Built with Next.js 16 (App Router, server actions), React 19, Tailwind CSS 4 and SQLite via libSQL.
+Built with Next.js 16 (App Router, server actions), React 19, Tailwind CSS 4 and SQLite via libSQL locally, Azure SQL Database in production.
 
 ## Run it locally (Windows)
 
@@ -51,21 +51,29 @@ src/app/join/                    Member access-code page (/join and /join/<listI
 src/app/my-list/                 Member gift page (mobile first)
 src/app/dev/mail/                Local dev mailbox + demo data (disabled in production)
 src/app/actions/                 Server actions (auth, owner, member, dev)
-src/lib/db.ts                    Database client and schema (tables are created automatically)
+src/lib/db.ts                    Database client (SQLite locally, Azure SQL in production) and schema
 src/lib/mail.ts                  Email sending (Resend) or dev capture, email templates
 src/lib/session.ts               Signed, httpOnly session cookies for owners and members
 ```
 
-## Deploying to Vercel later
+## Deploying to Vercel (with Azure SQL Database)
 
-1. Push this folder to a GitHub repository and import it in Vercel.
-2. Create a hosted database. The local SQLite file does not persist on Vercel, so use a libSQL host such as [Turso](https://turso.tech) (free tier is plenty).
+1. Commit and push this folder to a private GitHub repository, then import it in Vercel (Add New > Project).
+2. Database: an Azure SQL Database (an existing one is fine; every Wishbook table is named `wb_...`).
+   - The login the app uses needs permission to read/write those tables, and to create them on first use.
+     If it may not create tables, run `docs/azure-sql-schema.sql` once yourself.
+   - Networking: Vercel has no fixed IP addresses, so the Azure SQL server's firewall must allow
+     connections from anywhere (rule 0.0.0.0 to 255.255.255.255), unless you use Vercel's Static IPs add-on.
+     Use a dedicated SQL login with a strong password, limited to this database.
 3. Set environment variables in Vercel (see `.env.example`):
+   - `AZURE_SQL_CONNECTION_STRING`: the ADO.NET connection string, with the real password filled in (required)
    - `SESSION_SECRET`: a long random string (required)
-   - `DATABASE_URL` and `DATABASE_AUTH_TOKEN`: from Turso
    - `RESEND_API_KEY` and `EMAIL_FROM`: from [Resend](https://resend.com), with your sending domain verified
    - `APP_TIME_ZONE`: e.g. `America/New_York`, so lists open and close on your local dates
-4. Deploy. Tables are created on first request.
+4. Deploy (or Redeploy after changing variables). Tables are created on the first request.
+
+Locally nothing changes: with no `AZURE_SQL_CONNECTION_STRING` the app uses the SQLite file `wishbook.db`.
+To try the Azure database from your PC, put the same variable in `.env.local`.
 
 ## Scripts
 

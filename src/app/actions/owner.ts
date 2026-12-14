@@ -27,7 +27,7 @@ async function requireOwnerList(): Promise<{ ownerId: string; email: string; lis
   if (!list) {
     const today = todayISO();
     await run(
-      "INSERT INTO wishlists (id, owner_id, name, opens_on, closes_on, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+      "INSERT INTO wb_wishlists (id, owner_id, name, opens_on, closes_on, created_at) VALUES (?, ?, ?, ?, ?, ?)",
       [newId(), session.ownerId, "Our wish list", today, addDaysISO(today, 30), new Date().toISOString()],
     );
     list = (await getWishlistByOwner(session.ownerId))!;
@@ -66,7 +66,7 @@ export async function saveWishlist(input: {
     return { ok: false, error: "The closing date must be on or after the opening date." };
   }
   if (email !== currentEmail) {
-    const taken = await one("SELECT id FROM owners WHERE email = ? AND id <> ?", [email, ownerId]);
+    const taken = await one("SELECT id FROM wb_owners WHERE email = ? AND id <> ?", [email, ownerId]);
     if (taken) return { ok: false, error: "Another account already uses that email." };
   }
 
@@ -94,15 +94,15 @@ export async function saveWishlist(input: {
 
   const stmts: { sql: string; args: (string | number | null)[] }[] = [
     {
-      sql: "UPDATE wishlists SET name = ?, opens_on = ?, closes_on = ? WHERE id = ?",
+      sql: "UPDATE wb_wishlists SET name = ?, opens_on = ?, closes_on = ? WHERE id = ?",
       args: [name, input.opensOn, input.closesOn, list.id],
     },
-    { sql: "UPDATE owners SET email = ? WHERE id = ?", args: [email, ownerId] },
+    { sql: "UPDATE wb_owners SET email = ? WHERE id = ?", args: [email, ownerId] },
   ];
   for (const c of existing) {
     if (!keepIds.has(c.id)) {
-      stmts.push({ sql: "DELETE FROM gifts WHERE category_id = ?", args: [c.id] });
-      stmts.push({ sql: "DELETE FROM categories WHERE id = ?", args: [c.id] });
+      stmts.push({ sql: "DELETE FROM wb_gifts WHERE category_id = ?", args: [c.id] });
+      stmts.push({ sql: "DELETE FROM wb_categories WHERE id = ?", args: [c.id] });
     }
   }
   const savedIds: string[] = [];
@@ -110,14 +110,14 @@ export async function saveWishlist(input: {
     if (c.id && keepIds.has(c.id)) {
       savedIds.push(c.id);
       stmts.push({
-        sql: "UPDATE categories SET name = ?, min_price = ?, max_price = ?, active = ?, position = ? WHERE id = ? AND wishlist_id = ?",
+        sql: "UPDATE wb_categories SET name = ?, min_price = ?, max_price = ?, active = ?, position = ? WHERE id = ? AND wishlist_id = ?",
         args: [c.name, c.min, c.max, c.active ? 1 : 0, position, c.id, list.id],
       });
     } else {
       const id = newId();
       savedIds.push(id);
       stmts.push({
-        sql: "INSERT INTO categories (id, wishlist_id, name, min_price, max_price, active, position) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        sql: "INSERT INTO wb_categories (id, wishlist_id, name, min_price, max_price, active, position) VALUES (?, ?, ?, ?, ?, ?, ?)",
         args: [id, list.id, c.name, c.min, c.max, c.active ? 1 : 0, position],
       });
     }
@@ -151,7 +151,7 @@ function validateMember(input: MemberInput): { error: string } | { value: Member
 }
 
 async function codeTaken(code: string, exceptMemberId?: string): Promise<boolean> {
-  const row = await one<{ id: string }>("SELECT id FROM members WHERE access_code = ?", [code]);
+  const row = await one<{ id: string }>("SELECT id FROM wb_members WHERE access_code = ?", [code]);
   return Boolean(row && row.id !== exceptMemberId);
 }
 
@@ -176,7 +176,7 @@ async function deliverInvite(list: Wishlist, member: Member): Promise<void> {
     }),
   );
   if (member.status !== "joined") {
-    await run("UPDATE members SET status = 'invited' WHERE id = ?", [member.id]);
+    await run("UPDATE wb_members SET status = 'invited' WHERE id = ?", [member.id]);
   }
 }
 
@@ -192,12 +192,12 @@ export async function addMember(input: MemberInput & { sendNow: boolean }): Prom
   if (await codeTaken(v.value.accessCode)) {
     return { ok: false, error: "That access code is already in use. Click Regenerate." };
   }
-  const dupe = await one("SELECT id FROM members WHERE wishlist_id = ? AND email = ?", [list.id, v.value.email]);
+  const dupe = await one("SELECT id FROM wb_members WHERE wishlist_id = ? AND email = ?", [list.id, v.value.email]);
   if (dupe) return { ok: false, error: "A member with that email is already on the list." };
 
   const id = newId();
   await run(
-    "INSERT INTO members (id, wishlist_id, name, email, phone, access_code, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'not_sent', ?)",
+    "INSERT INTO wb_members (id, wishlist_id, name, email, phone, access_code, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'not_sent', ?)",
     [id, list.id, v.value.name, v.value.email, v.value.phone, v.value.accessCode, new Date().toISOString()],
   );
 
@@ -230,13 +230,13 @@ export async function updateMember(input: MemberInput & { id: string }): Promise
   if (await codeTaken(v.value.accessCode, member.id)) {
     return { ok: false, error: "That access code is already in use. Click Regenerate." };
   }
-  const dupe = await one("SELECT id FROM members WHERE wishlist_id = ? AND email = ? AND id <> ?", [
+  const dupe = await one("SELECT id FROM wb_members WHERE wishlist_id = ? AND email = ? AND id <> ?", [
     list.id,
     v.value.email,
     member.id,
   ]);
   if (dupe) return { ok: false, error: "A member with that email is already on the list." };
-  await run("UPDATE members SET name = ?, email = ?, phone = ?, access_code = ? WHERE id = ?", [
+  await run("UPDATE wb_members SET name = ?, email = ?, phone = ?, access_code = ? WHERE id = ?", [
     v.value.name,
     v.value.email,
     v.value.phone,
@@ -251,8 +251,8 @@ export async function removeMember(memberId: string): Promise<ActionResult> {
   const { list } = await requireOwnerList();
   const member = await requireMember(list.id, memberId);
   await batch([
-    { sql: "DELETE FROM gifts WHERE member_id = ?", args: [member.id] },
-    { sql: "DELETE FROM members WHERE id = ?", args: [member.id] },
+    { sql: "DELETE FROM wb_gifts WHERE member_id = ?", args: [member.id] },
+    { sql: "DELETE FROM wb_members WHERE id = ?", args: [member.id] },
   ]);
   refresh();
   return { ok: true, message: `${member.name} was removed.` };
@@ -262,7 +262,7 @@ export async function regenerateMemberCode(memberId: string): Promise<ActionResu
   const { list } = await requireOwnerList();
   const member = await requireMember(list.id, memberId);
   const code = await uniqueCode();
-  await run("UPDATE members SET access_code = ? WHERE id = ?", [code, member.id]);
+  await run("UPDATE wb_members SET access_code = ? WHERE id = ?", [code, member.id]);
   refresh();
   return { ok: true, message: `New code for ${member.name}: ${code}. Resend the invite so they get it.` };
 }
