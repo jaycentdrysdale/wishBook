@@ -1,7 +1,8 @@
 "use server";
 
 import { createHash } from "node:crypto";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
+import { friendlyServerError } from "@/lib/errors";
 import { batch, one, run } from "@/lib/db";
 import { generateSignInCode, newId } from "@/lib/codes";
 import { addDaysISO, todayISO } from "@/lib/dates";
@@ -22,7 +23,7 @@ function hashCode(email: string, code: string): string {
   return createHash("sha256").update(`${pepper}:${email}:${code}`).digest("hex");
 }
 
-export async function requestSignInCode(input: {
+async function requestSignInCodeImpl(input: {
   email: string;
   mode: "signin" | "create";
 }): Promise<RequestCodeResult> {
@@ -68,7 +69,7 @@ export async function requestSignInCode(input: {
 
 export type VerifyResult = { ok: false; error: string } | undefined;
 
-export async function verifySignInCode(input: {
+async function verifySignInCodeImpl(input: {
   email: string;
   code: string;
   listName?: string;
@@ -117,6 +118,32 @@ export async function verifySignInCode(input: {
 
   await startOwnerSession(owner.id);
   redirect("/dashboard");
+}
+
+export async function requestSignInCode(input: {
+  email: string;
+  mode: "signin" | "create";
+}): Promise<RequestCodeResult> {
+  try {
+    return await requestSignInCodeImpl(input);
+  } catch (err) {
+    unstable_rethrow(err);
+    return { ok: false, error: friendlyServerError(err, "requestSignInCode") };
+  }
+}
+
+export async function verifySignInCode(input: {
+  email: string;
+  code: string;
+  listName?: string;
+}): Promise<VerifyResult> {
+  try {
+    return await verifySignInCodeImpl(input);
+  } catch (err) {
+    // Lets the redirect to /dashboard through.
+    unstable_rethrow(err);
+    return { ok: false, error: friendlyServerError(err, "verifySignInCode") };
+  }
 }
 
 export async function signOut() {
